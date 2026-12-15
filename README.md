@@ -1,4 +1,6 @@
-# SAMIS — Smart Agriculture Management & Intelligence System
+# Smart-Agriculture-Management-Intelligence-System
+
+SAMIS — Smart Agriculture Management & Intelligence System
 
 A full-stack MCA major-project starter containing a Django REST API, React frontend,
 PostgreSQL-ready configuration, and a baseline crop recommendation module.
