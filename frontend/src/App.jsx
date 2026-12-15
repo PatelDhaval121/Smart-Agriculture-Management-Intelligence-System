@@ -39,9 +39,9 @@ function App() {
       <p className="nav-label">WORKSPACE</p>{nav.map(([name,Icon])=><button key={name} className={`nav-item ${page===name?'active':''}`} onClick={()=>setPage(name)}><Icon size={18}/>{name}</button>)}
       <div className="side-note">Growing smarter, together.</div>
     </aside>
-    <main className="main"><header><div><span className="eyebrow">AGRICULTURE INTELLIGENCE PLATFORM</span><h1>{page}</h1></div><div className="profile">Demo Workspace</div></header>
+    <main className="main"><header><div><span className="eyebrow">AGRICULTURE INTELLIGENCE PLATFORM</span><h1>{page}</h1></div></header>
       {error && <div className="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
-      {page==='Dashboard' && <><section className="welcome"><div><span className="pill">● SYSTEM OVERVIEW</span><h2>Welcome to your farm command centre.</h2><p>Manage farmer records, monitor crop activity and explore data-driven tools.</p></div><Sprout size={84}/></section>
+      {page==='Dashboard' && <><section className="welcome"><div><h2>Welcome to your farm command centre.</h2><p>Manage farmer records, monitor crop activity and explore data-driven tools.</p></div><Sprout size={84}/></section>
         <section className="stats"><Card label="Registered farmers" value={summary?.farmers} icon={Users}/><Card label="Land records" value={summary?.lands} icon={Map}/><Card label="Crop records" value={summary?.crop_records} icon={Wheat}/><Card label="Net balance (₹)" value={summary?.net_balance} icon={Wallet}/></section>
         <section className="panel"><div className="panel-head"><div><h3>Getting started</h3><p>Use the workspace menu to add your first farm records.</p></div><button className="secondary" onClick={load}>Refresh data</button></div><div className="steps"><span>01 <b>Register a farmer</b></span><span>02 <b>Add land details</b></span><span>03 <b>Track crop activity</b></span><span>04 <b>Review finances</b></span></div></section></>}
       {page==='Farmers' && <section className="grid-two"><div className="panel"><h3>Add farmer</h3><form onSubmit={addFarmer} className="form">{[['full_name','Full name'],['phone','Phone'],['village','Village'],['district','District']].map(([k,l])=><label key={k}>{l}<input required={['full_name','village'].includes(k)} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}<button disabled={busy}>Save farmer</button></form></div><div className="panel"><h3>Registered farmers ({farmers.length})</h3>{farmers.length===0?<p className="muted">No farmer records yet.</p>:<div className="list">{farmers.map(f=><div className="list-row" key={f.id}><div><b>{f.full_name}</b><small>{f.village}, {f.district}</small></div><span>{f.phone}</span></div>)}</div>}</div></section>}
@@ -50,7 +50,6 @@ function App() {
       {page==='Crops' && <CropsModule farmers={farmers} onError={setError}/>}
       {page==='Finance' && <FinanceModule farmers={farmers} onError={setError}/>}
       {page==='Weather' && <WeatherModule onError={setError}/>}
-      <footer>SAMIS · MCA Major Project Foundation · Validate all agricultural guidance before use.</footer>
     </main>
   </div>
 }
