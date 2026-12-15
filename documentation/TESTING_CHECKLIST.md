@@ -1,0 +1,15 @@
+# Testing checklist
+- [ ] Backend starts and `/api/health/` returns `status: ok`.
+- [ ] Admin login works after creating a superuser.
+- [ ] Create, list, update, and delete a farmer.
+- [ ] Create a land record linked to an existing farmer.
+- [ ] Create a crop record linked to farmer and land.
+- [ ] Create income and expense entries; dashboard totals update.
+- [ ] Reject land with a non-positive area or soil pH outside 0-14.
+- [ ] Reject crop records whose land belongs to another farmer or whose harvest date precedes sowing.
+- [ ] Create, list, update, and delete weather observations and market price observations.
+- [ ] Reject weather values outside supported temperature, humidity, and rainfall ranges.
+- [ ] Reject finance entries with a non-positive amount.
+- [ ] Crop recommendation rejects missing/non-numeric inputs.
+- [ ] Frontend loads and displays API connection errors clearly.
+- [ ] Validate permissions, input ranges, CSRF/CORS, and production settings before deployment.
