@@ -17,4 +17,4 @@ Farmers, system administrators, agricultural experts, and project evaluators.
 The initial prototype is a record-management and educational decision-support system. It does not guarantee yield, diagnose disease, or replace professional agronomic advice.
 
 ## Future enhancements
-Secure authentication and roles, verified weather/market integrations, disease image classifier, soil-test integration, multilingual Gujarati interface, SMS alerts, PDF/Excel exports, audit trails, and deployment.
+Password recovery and email verification, verified weather/market integrations, disease image classifier, soil-test integration, multilingual Gujarati interface, SMS alerts, PDF/Excel exports, audit trails, and deployment.

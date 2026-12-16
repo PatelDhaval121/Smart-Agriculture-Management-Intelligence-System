@@ -1,7 +1,10 @@
+from django.conf import settings
 from django.db import models
 from django.core.validators import MaxValueValidator, MinValueValidator
 
 class Farmer(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="farmer_profile")
     full_name = models.CharField(max_length=150)
     phone = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)
@@ -35,6 +38,10 @@ class CropRecord(models.Model):
 class FinanceEntry(models.Model):
     TYPES = [("expense", "Expense"), ("income", "Income")]
     farmer = models.ForeignKey(Farmer, on_delete=models.CASCADE, related_name="finance_entries")
+    land = models.ForeignKey(Land, on_delete=models.SET_NULL, related_name="finance_entries",
+                              null=True, blank=True)
+    crop = models.ForeignKey(CropRecord, on_delete=models.SET_NULL, related_name="finance_entries",
+                             null=True, blank=True)
     entry_type = models.CharField(max_length=10, choices=TYPES)
     category = models.CharField(max_length=100)
     amount = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0.01)])
