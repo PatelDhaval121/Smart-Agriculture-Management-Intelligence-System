@@ -245,7 +245,7 @@ export function LandModule({ farmers, onError }) {
 
 export function CropsModule({ farmers, onError }) {
   const { records, loading, refresh } = useCollection('/crops/', onError);
-  const { records: lands } = useCollection('/lands/', onError);
+  const { records: lands, refresh: refreshLands } = useCollection('/lands/', onError);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ farmer: '', land: '', crop_name: '', sowing_date: '', expected_harvest_date: '', status: 'planned', notes: '' });
@@ -263,7 +263,17 @@ export function CropsModule({ farmers, onError }) {
       await api(editingId ? `/crops/${editingId}/` : '/crops/', { method: editingId ? 'PATCH' : 'POST', body: JSON.stringify({ ...form, farmer: Number(form.farmer), land: Number(form.land), sowing_date: form.sowing_date || null, expected_harvest_date: form.expected_harvest_date || null }) });
       reset();
       refresh();
-    } catch (error) { onError(error.message); }
+    } catch (error) {
+      const missingLand = Array.isArray(error.payload?.land)
+        && error.payload.land.some(message => /Invalid pk .*object does not exist/.test(message));
+      if (missingLand) {
+        set('land', '');
+        refreshLands();
+        onError('The selected land no longer exists. The land list has been refreshed; choose an existing land and try again.');
+      } else {
+        onError(error.message);
+      }
+    }
     finally { setSaving(false); }
   }
 
@@ -392,7 +402,6 @@ export function FinanceModule({ farmers, onError }) {
                 <option value="">Not linked to crop</option>
                 {farmerCrops.map(crop => <option key={crop.id} value={crop.id}>{crop.crop_name}</option>)}
               </select></label>
-              <p className="field-hint">Only entries linked to a crop appear in crop-wise totals. Land-only expenses are kept out of crop totals.</p>
               <label>Type<select value={form.entry_type} onChange={event => set('entry_type', event.target.value)}>
                 <option value="expense">Expense</option><option value="income">Income</option>
               </select></label>
@@ -437,91 +446,51 @@ export function FinanceModule({ farmers, onError }) {
 
 export function WeatherModule({ onError, readOnly = false }) {
   const weather = useCollection('/weather-records/', onError);
-  const prices = useCollection('/market-prices/', onError);
-  const [savingWeather, setSavingWeather] = useState(false);
-  const [savingPrice, setSavingPrice] = useState(false);
-  const [editingWeatherId, setEditingWeatherId] = useState(null);
-  const [editingPriceId, setEditingPriceId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [weatherForm, setWeatherForm] = useState({ location: '', district: '', recorded_on: localDate(), temperature_c: '', humidity_percent: '', rainfall_mm: '', source: '' });
-  const [priceForm, setPriceForm] = useState({ crop_name: '', market_name: '', district: '', price_per_quintal: '', recorded_on: localDate(), source: '' });
   const setWeather = (key, value) => setWeatherForm(current => ({ ...current, [key]: value }));
-  const setPrice = (key, value) => setPriceForm(current => ({ ...current, [key]: value }));
   const resetWeather = () => {
     setWeatherForm({ location: '', district: '', recorded_on: localDate(), temperature_c: '', humidity_percent: '', rainfall_mm: '', source: '' });
-    setEditingWeatherId(null);
-  };
-  const resetPrice = () => {
-    setPriceForm({ crop_name: '', market_name: '', district: '', price_per_quintal: '', recorded_on: localDate(), source: '' });
-    setEditingPriceId(null);
+    setEditingId(null);
   };
 
   async function submitWeather(event) {
     event.preventDefault();
-    setSavingWeather(true);
+    setSaving(true);
     try {
-      await api(editingWeatherId ? `/weather-records/${editingWeatherId}/` : '/weather-records/', { method: editingWeatherId ? 'PATCH' : 'POST', body: JSON.stringify(weatherForm) });
+      await api(editingId ? `/weather-records/${editingId}/` : '/weather-records/', { method: editingId ? 'PATCH' : 'POST', body: JSON.stringify(weatherForm) });
       resetWeather();
       weather.refresh();
     } catch (error) { onError(error.message); }
-    finally { setSavingWeather(false); }
-  }
-
-  async function submitPrice(event) {
-    event.preventDefault();
-    setSavingPrice(true);
-    try {
-      await api(editingPriceId ? `/market-prices/${editingPriceId}/` : '/market-prices/', { method: editingPriceId ? 'PATCH' : 'POST', body: JSON.stringify(priceForm) });
-      resetPrice();
-      prices.refresh();
-    } catch (error) { onError(error.message); }
-    finally { setSavingPrice(false); }
+    finally { setSaving(false); }
   }
 
   function editWeather(record) {
-    setEditingWeatherId(record.id);
+    setEditingId(record.id);
     setWeatherForm({ location: record.location, district: record.district, recorded_on: record.recorded_on, temperature_c: record.temperature_c, humidity_percent: record.humidity_percent, rainfall_mm: record.rainfall_mm, source: record.source });
   }
 
-  function editPrice(record) {
-    setEditingPriceId(record.id);
-    setPriceForm({ crop_name: record.crop_name, market_name: record.market_name, district: record.district, price_per_quintal: record.price_per_quintal, recorded_on: record.recorded_on, source: record.source });
-  }
-
   return (
-    <div className="weather-module">
+    <div className="reference-module">
       <p className="module-note">{readOnly
-        ? 'Weather observations and market prices are shared reference data maintained by an administrator.'
-        : 'Enter locally observed weather and market data. Live weather or market feeds are not connected.'}</p>
-      {!readOnly && <section className="module-grid weather-forms">
-        <section className="panel">
-          <h3>Add weather observation</h3>
-          <form className="module-form" onSubmit={submitWeather}>
-            <label>Location<input required maxLength="150" value={weatherForm.location} onChange={event => setWeather('location', event.target.value)} /></label>
-            <label>District<input maxLength="120" value={weatherForm.district} onChange={event => setWeather('district', event.target.value)} /></label>
-            <label>Date<input required type="date" value={weatherForm.recorded_on} onChange={event => setWeather('recorded_on', event.target.value)} /></label>
-            <label>Temperature (°C)<input required type="number" min="-100" max="70" step="0.01" value={weatherForm.temperature_c} onChange={event => setWeather('temperature_c', event.target.value)} /></label>
-            <label>Humidity (%)<input required type="number" min="0" max="100" step="0.01" value={weatherForm.humidity_percent} onChange={event => setWeather('humidity_percent', event.target.value)} /></label>
-            <label>Rainfall (mm)<input required type="number" min="0" max="999999.99" step="0.01" value={weatherForm.rainfall_mm} onChange={event => setWeather('rainfall_mm', event.target.value)} /></label>
-            <label>Source<input maxLength="200" value={weatherForm.source} onChange={event => setWeather('source', event.target.value)} /></label>
-            <button disabled={savingWeather}>{savingWeather ? 'Saving…' : editingWeatherId ? 'Update observation' : 'Save observation'}</button>
-            {editingWeatherId && <button className="secondary" type="button" onClick={resetWeather}>Cancel edit</button>}
-          </form>
-        </section>
-        <section className="panel">
-          <h3>Add market price</h3>
-          <form className="module-form" onSubmit={submitPrice}>
-            <label>Crop<input required maxLength="100" value={priceForm.crop_name} onChange={event => setPrice('crop_name', event.target.value)} /></label>
-            <label>Market<input required maxLength="150" value={priceForm.market_name} onChange={event => setPrice('market_name', event.target.value)} /></label>
-            <label>District<input maxLength="120" value={priceForm.district} onChange={event => setPrice('district', event.target.value)} /></label>
-            <label>Price (₹ / quintal)<input required type="number" min="0.01" max="99999999.99" step="0.01" value={priceForm.price_per_quintal} onChange={event => setPrice('price_per_quintal', event.target.value)} /></label>
-            <label>Date<input required type="date" value={priceForm.recorded_on} onChange={event => setPrice('recorded_on', event.target.value)} /></label>
-            <label>Source<input maxLength="200" value={priceForm.source} onChange={event => setPrice('source', event.target.value)} /></label>
-            <button disabled={savingPrice}>{savingPrice ? 'Saving…' : editingPriceId ? 'Update market price' : 'Save market price'}</button>
-            {editingPriceId && <button className="secondary" type="button" onClick={resetPrice}>Cancel edit</button>}
-          </form>
-        </section>
+        ? 'Weather observations are shared reference data maintained by an administrator.'
+        : 'Enter locally observed weather. Live weather feeds are not connected.'}</p>
+      {!readOnly && <section className="panel">
+        <h3>Add weather observation</h3>
+        <form className="module-form" onSubmit={submitWeather}>
+          <label>Location<input required maxLength="150" value={weatherForm.location} onChange={event => setWeather('location', event.target.value)} /></label>
+          <label>District<input maxLength="120" value={weatherForm.district} onChange={event => setWeather('district', event.target.value)} /></label>
+          <label>Date<input required type="date" value={weatherForm.recorded_on} onChange={event => setWeather('recorded_on', event.target.value)} /></label>
+          <label>Temperature (°C)<input required type="number" min="-100" max="70" step="0.01" value={weatherForm.temperature_c} onChange={event => setWeather('temperature_c', event.target.value)} /></label>
+          <label>Humidity (%)<input required type="number" min="0" max="100" step="0.01" value={weatherForm.humidity_percent} onChange={event => setWeather('humidity_percent', event.target.value)} /></label>
+          <label>Rainfall (mm)<input required type="number" min="0" max="999999.99" step="0.01" value={weatherForm.rainfall_mm} onChange={event => setWeather('rainfall_mm', event.target.value)} /></label>
+          <label>Source<input maxLength="200" value={weatherForm.source} onChange={event => setWeather('source', event.target.value)} /></label>
+          <button disabled={saving}>{saving ? 'Saving…' : editingId ? 'Update observation' : 'Save observation'}</button>
+          {editingId && <button className="secondary" type="button" onClick={resetWeather}>Cancel edit</button>}
+        </form>
       </section>}
-      <section className="module-grid weather-lists">
+      <section className="panel">
         <RecordList title="Weather observations" records={weather.records} loading={weather.loading} emptyMessage="No weather observations yet."
           columns={[
             { label: 'Date / location', render: record => `${record.recorded_on} · ${record.location}${record.district ? `, ${record.district}` : ''}` },
@@ -532,6 +501,57 @@ export function WeatherModule({ onError, readOnly = false }) {
           ]}
           onEdit={readOnly ? undefined : editWeather}
           onDelete={readOnly ? undefined : record => removeRecord('/weather-records/', record, 'weather observation', onError, weather.refresh)} />
+      </section>
+    </div>
+  );
+}
+
+export function MarketPricesModule({ onError, readOnly = false }) {
+  const prices = useCollection('/market-prices/', onError);
+  const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [priceForm, setPriceForm] = useState({ crop_name: '', market_name: '', district: '', price_per_quintal: '', recorded_on: localDate(), source: '' });
+  const setPrice = (key, value) => setPriceForm(current => ({ ...current, [key]: value }));
+  const resetPrice = () => {
+    setPriceForm({ crop_name: '', market_name: '', district: '', price_per_quintal: '', recorded_on: localDate(), source: '' });
+    setEditingId(null);
+  };
+
+  async function submitPrice(event) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await api(editingId ? `/market-prices/${editingId}/` : '/market-prices/', { method: editingId ? 'PATCH' : 'POST', body: JSON.stringify(priceForm) });
+      resetPrice();
+      prices.refresh();
+    } catch (error) { onError(error.message); }
+    finally { setSaving(false); }
+  }
+
+  function editPrice(record) {
+    setEditingId(record.id);
+    setPriceForm({ crop_name: record.crop_name, market_name: record.market_name, district: record.district, price_per_quintal: record.price_per_quintal, recorded_on: record.recorded_on, source: record.source });
+  }
+
+  return (
+    <div className="reference-module">
+      <p className="module-note">{readOnly
+        ? 'Market prices are shared reference data maintained by an administrator.'
+        : 'Enter market prices manually. Live market feeds are not connected.'}</p>
+      {!readOnly && <section className="panel">
+        <h3>Add market price</h3>
+        <form className="module-form" onSubmit={submitPrice}>
+          <label>Crop<input required maxLength="100" value={priceForm.crop_name} onChange={event => setPrice('crop_name', event.target.value)} /></label>
+          <label>Market<input required maxLength="150" value={priceForm.market_name} onChange={event => setPrice('market_name', event.target.value)} /></label>
+          <label>District<input maxLength="120" value={priceForm.district} onChange={event => setPrice('district', event.target.value)} /></label>
+          <label>Price (₹ / quintal)<input required type="number" min="0.01" max="99999999.99" step="0.01" value={priceForm.price_per_quintal} onChange={event => setPrice('price_per_quintal', event.target.value)} /></label>
+          <label>Date<input required type="date" value={priceForm.recorded_on} onChange={event => setPrice('recorded_on', event.target.value)} /></label>
+          <label>Source<input maxLength="200" value={priceForm.source} onChange={event => setPrice('source', event.target.value)} /></label>
+          <button disabled={saving}>{saving ? 'Saving…' : editingId ? 'Update market price' : 'Save market price'}</button>
+          {editingId && <button className="secondary" type="button" onClick={resetPrice}>Cancel edit</button>}
+        </form>
+      </section>}
+      <section className="panel">
         <RecordList title="Market prices" records={prices.records} loading={prices.loading} emptyMessage="No market prices yet."
           columns={[
             { label: 'Date', render: record => record.recorded_on },

@@ -2,14 +2,15 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Sprout, LayoutDashboard, Users, Map, Wheat, Wallet, CloudSun, Brain, TrendingDown, TrendingUp } from 'lucide-react';
 import { api, clearAuthToken } from './api';
 import AuthPage from './AuthPage';
-import { AIRecommendationsModule, CropsModule, FinanceModule, LandModule, WeatherModule } from './ModulePages';
+import { AIRecommendationsModule, CropsModule, FinanceModule, LandModule, MarketPricesModule, WeatherModule } from './ModulePages';
 
 const DashboardCropProfitChart = lazy(() => import('./DashboardCropProfitChart'));
 const formatCurrency = value => `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const nav = [
   ['Dashboard', LayoutDashboard], ['Farmers', Users], ['Land', Map],
-  ['Crops', Wheat], ['Finance', Wallet], ['Weather', CloudSun], ['AI Recommendations', Brain]
+  ['Crops', Wheat], ['Finance', Wallet], ['Market Prices', TrendingUp],
+  ['Weather', CloudSun], ['AI Recommendations', Brain]
 ];
 
 function App() {
@@ -23,6 +24,9 @@ function App() {
   const [dashboardLoading,setDashboardLoading] = useState(true);
   const [farmers,setFarmers] = useState([]);
   const [error,setError] = useState('');
+  const [editingFarmerId,setEditingFarmerId] = useState(null);
+  const [farmerForm,setFarmerForm] = useState(null);
+  const [savingFarmer,setSavingFarmer] = useState(false);
 
   async function load() {
     setDashboardLoading(true);
@@ -87,6 +91,46 @@ function App() {
     setError('');
   }
 
+  function startEditingFarmer(farmer) {
+    setEditingFarmerId(farmer.id);
+    setFarmerForm({
+      full_name: farmer.full_name,
+      email: farmer.email || '',
+      phone: farmer.phone || '',
+      village: farmer.village,
+      district: farmer.district,
+      state: farmer.state,
+    });
+  }
+
+  function cancelEditingFarmer() {
+    setEditingFarmerId(null);
+    setFarmerForm(null);
+  }
+
+  async function saveFarmer(event) {
+    event.preventDefault();
+    setSavingFarmer(true);
+    try {
+      const updatedFarmer = await api(`/farmers/${editingFarmerId}/`, {
+        method: 'PATCH',
+        body: JSON.stringify(farmerForm),
+      });
+      setFarmers(current => current.map(farmer => (
+        farmer.id === updatedFarmer.id ? updatedFarmer : farmer
+      )));
+      setProfile(current => current?.id === updatedFarmer.id
+        ? { ...current, ...updatedFarmer }
+        : current);
+      cancelEditingFarmer();
+      setError('');
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSavingFarmer(false);
+    }
+  }
+
   async function logout() {
     try {
       await api('/auth/logout/', { method: 'POST' });
@@ -96,6 +140,7 @@ function App() {
       setSummary(null);
       setCropFinancials([]);
       setFarmers([]);
+      cancelEditingFarmer();
       setPage('Dashboard');
       setError('');
       setAuthError('');
@@ -146,13 +191,40 @@ function App() {
         </section>
         <section className="panel"><div className="panel-head"><div><h3>Getting started</h3><p>Use the workspace menu to add your first farm records.</p></div><button className="secondary" onClick={load}>Refresh data</button></div><div className="steps"><span>01 <b>Register a farmer</b></span><span>02 <b>Add land details</b></span><span>03 <b>Track crop activity</b></span><span>04 <b>Review finances</b></span></div></section></>}
       {page==='Farmers' && (profile.is_staff
-        ? <section className="panel"><h3>Registered farmers ({farmers.length})</h3>{farmers.length === 0 ? <p className="muted">No farmer profiles yet.</p> : <div className="list">{farmers.map(farmer => <div className="list-row" key={farmer.id}><div><b>{farmer.full_name}</b><small>{farmer.village}, {farmer.district}</small></div><span>{farmer.email || farmer.phone || '—'}</span></div>)}</div>}</section>
+        ? <>
+          {editingFarmerId !== null && farmerForm && <section className="panel">
+            <h3>Update farmer details</h3>
+            <form className="module-form" onSubmit={saveFarmer}>
+              <label>Full name<input required maxLength="150" value={farmerForm.full_name} onChange={event => setFarmerForm(current => ({ ...current, full_name: event.target.value }))} /></label>
+              <label>Email<input type="email" maxLength="254" value={farmerForm.email} onChange={event => setFarmerForm(current => ({ ...current, email: event.target.value }))} /></label>
+              <label>Phone<input maxLength="20" value={farmerForm.phone} onChange={event => setFarmerForm(current => ({ ...current, phone: event.target.value }))} /></label>
+              <label>Village<input required maxLength="120" value={farmerForm.village} onChange={event => setFarmerForm(current => ({ ...current, village: event.target.value }))} /></label>
+              <label>District<input required maxLength="120" value={farmerForm.district} onChange={event => setFarmerForm(current => ({ ...current, district: event.target.value }))} /></label>
+              <label>State<input required maxLength="120" value={farmerForm.state} onChange={event => setFarmerForm(current => ({ ...current, state: event.target.value }))} /></label>
+              <div className="record-actions">
+                <button disabled={savingFarmer}>{savingFarmer ? 'Saving…' : 'Save changes'}</button>
+                <button className="secondary" type="button" onClick={cancelEditingFarmer}>Cancel</button>
+              </div>
+            </form>
+          </section>}
+          <section className="panel">
+            <h3>Registered farmers ({farmers.length})</h3>
+            {farmers.length === 0 ? <p className="muted">No farmer profiles yet.</p> : <div className="list">{farmers.map(farmer => (
+              <div className="list-row" key={farmer.id}>
+                <div><b>{farmer.full_name}</b><small>{farmer.village}, {farmer.district}</small></div>
+                <span>{farmer.email || farmer.phone || '—'}</span>
+                <button className="secondary" type="button" onClick={() => startEditingFarmer(farmer)}>Edit</button>
+              </div>
+            ))}</div>}
+          </section>
+        </>
         : <section className="panel"><h3>My farmer profile</h3><div className="list"><div className="list-row"><b>Name</b><span>{profile.full_name}</span></div><div className="list-row"><b>Email</b><span>{profile.email}</span></div><div className="list-row"><b>Phone</b><span>{profile.phone || '—'}</span></div><div className="list-row"><b>Village / district</b><span>{profile.village}, {profile.district}</span></div></div></section>)}
       {page==='AI Recommendations' && <AIRecommendationsModule farmers={farmers} onError={setError}/>}
       {page==='Land' && <LandModule farmers={farmers} onError={setError}/>}
       {page==='Crops' && <CropsModule farmers={farmers} onError={setError}/>}
       {page==='Finance' && <FinanceModule farmers={farmers} onError={setError}/>}
       {page==='Weather' && <WeatherModule onError={setError} readOnly={!profile.is_staff}/>}
+      {page==='Market Prices' && <MarketPricesModule onError={setError} readOnly={!profile.is_staff}/>}
     </main>
   </div>
 }

@@ -25,9 +25,10 @@ export async function api(path, options = {}) {
   if (!response.ok) {
     const body = await response.text();
     let message = `API error ${response.status}: ${body}`;
+    let payload;
     if (response.headers.get('content-type')?.includes('application/json')) {
       try {
-        const payload = JSON.parse(body);
+        payload = JSON.parse(body);
         if (payload.detail || payload.error) {
           message = payload.detail || payload.error;
         } else {
@@ -41,6 +42,7 @@ export async function api(path, options = {}) {
     }
     const error = new Error(message);
     error.status = response.status;
+    error.payload = payload;
     throw error;
   }
   return response.status === 204 ? null : response.json();
