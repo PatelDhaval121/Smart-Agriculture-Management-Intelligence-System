@@ -83,3 +83,48 @@ class RecommendationLog(models.Model):
     recommended_crop = models.CharField(max_length=100)
     explanation = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class FarmingActivity(models.Model):
+    farmer = models.ForeignKey(Farmer, on_delete=models.CASCADE, related_name="farming_activities")
+    land = models.ForeignKey(Land, on_delete=models.CASCADE, related_name="farming_activities")
+    crop = models.ForeignKey(CropRecord, on_delete=models.CASCADE, related_name="farming_activities")
+    name = models.CharField(max_length=150)
+    scheduled_date = models.DateField()
+    scheduled_time = models.TimeField()
+    description = models.TextField(blank=True)
+    completed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("scheduled_date", "scheduled_time", "id")
+
+    def __str__(self):
+        return f"{self.name} - {self.scheduled_date}"
+
+
+class Notification(models.Model):
+    CATEGORIES = [
+        ("activity", "Farming activity"),
+        ("weather", "Weather"),
+    ]
+
+    farmer = models.ForeignKey(Farmer, on_delete=models.CASCADE, related_name="notifications")
+    category = models.CharField(max_length=20, choices=CATEGORIES)
+    title = models.CharField(max_length=180)
+    message = models.TextField()
+    source_key = models.CharField(max_length=200)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("farmer", "source_key"),
+                name="unique_notification_source_per_farmer",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} ({self.farmer.full_name})"

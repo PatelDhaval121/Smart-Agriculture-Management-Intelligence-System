@@ -17,6 +17,17 @@
 - [ ] Reject weather values outside supported temperature, humidity, and rainfall ranges.
 - [ ] Reject finance entries with a non-positive amount.
 - [ ] Crop recommendation rejects missing/non-numeric inputs.
+- [ ] Yield prediction validates crop, area, soil pH, temperature, rainfall, and humidity.
+- [ ] Yield prediction returns estimated yield per acre, production, and input analysis.
+- [ ] Fertilizer recommendation only accepts crops recorded on land accessible to the signed-in user.
+- [ ] Fertilizer recommendation handles optional soil-report NPK values and clearly marks missing nutrients.
+- [ ] Farming calendar creates, lists, updates, completes, and deletes activities.
+- [ ] Farming calendar rejects crops not associated with the selected land and enforces farmer ownership.
+- [ ] Dashboard generates idempotent upcoming-activity and matching-weather notifications.
+- [ ] Farmers only see their own notifications and can mark them as read.
+- [ ] Disease detection requires a crop and image upload.
+- [ ] Disease detection rejects text uploads and unreadable image data.
+- [ ] Disease detection returns a prediction, confidence, and treatment guidance.
 - [ ] Frontend loads and displays API connection errors clearly.
 - [ ] Apply database migrations before starting the API.
 - [ ] Validate permissions, input ranges, HTTPS, CORS, and production settings before deployment.

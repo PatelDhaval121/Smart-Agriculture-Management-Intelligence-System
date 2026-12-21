@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Sprout } from 'lucide-react';
 import { api, saveAuthToken } from './api';
+import { LanguageSelect, Localized } from './i18n';
 
 const initialForm = {
   full_name: '',
@@ -49,8 +50,9 @@ export default function AuthPage({ onAuthenticated, initialError }) {
   }
 
   return (
-    <main className="auth-shell">
+    <Localized><main className="auth-shell">
       <section className="panel auth-panel">
+        <div className="auth-language"><LanguageSelect/></div>
         <div className="auth-brand"><span className="brand-icon"><Sprout/></span><div><b>SAMIS</b><small>Smart Agriculture</small></div></div>
         <h1>{isRegister ? 'Create farmer account' : 'Sign in'}</h1>
         <p className="muted">{isRegister ? 'Register to manage your farm records.' : 'Farmers and administrators can sign in to their dashboard.'}</p>
@@ -74,6 +76,6 @@ export default function AuthPage({ onAuthenticated, initialError }) {
           </button>
         </p>
       </section>
-    </main>
+    </main></Localized>
   );
 }

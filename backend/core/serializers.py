@@ -3,7 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
-from .models import Farmer, Land, CropRecord, FinanceEntry, MarketPrice, WeatherRecord, RecommendationLog
+from .models import Farmer, Land, CropRecord, FinanceEntry, MarketPrice, WeatherRecord, RecommendationLog, FarmingActivity, Notification
 
 User = get_user_model()
 
@@ -120,3 +120,40 @@ class WeatherRecordSerializer(serializers.ModelSerializer):
     class Meta: model = WeatherRecord; fields = "__all__"
 class RecommendationLogSerializer(serializers.ModelSerializer):
     class Meta: model = RecommendationLog; fields = "__all__"
+
+
+class FarmingActivitySerializer(serializers.ModelSerializer):
+    farmer = serializers.PrimaryKeyRelatedField(read_only=True)
+    farmer_name = serializers.CharField(source="farmer.full_name", read_only=True)
+    land_name = serializers.CharField(source="land.name", read_only=True)
+    crop_name = serializers.CharField(source="crop.crop_name", read_only=True)
+
+    class Meta:
+        model = FarmingActivity
+        fields = (
+            "id", "farmer", "farmer_name", "land", "land_name", "crop",
+            "crop_name", "name", "scheduled_date", "scheduled_time",
+            "description", "completed", "created_at",
+        )
+        read_only_fields = ("farmer", "created_at")
+
+    def validate(self, attrs):
+        land = attrs.get("land", getattr(self.instance, "land", None))
+        crop = attrs.get("crop", getattr(self.instance, "crop", None))
+        if land:
+            validate_farmer_owner(self, land.farmer)
+        if land and crop and crop.land_id != land.id:
+            raise serializers.ValidationError({"crop": "Choose a crop recorded on the selected land."})
+        return attrs
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    farmer_name = serializers.CharField(source="farmer.full_name", read_only=True)
+
+    class Meta:
+        model = Notification
+        fields = (
+            "id", "farmer", "farmer_name", "category", "title", "message",
+            "is_read", "created_at",
+        )
+        read_only_fields = fields
